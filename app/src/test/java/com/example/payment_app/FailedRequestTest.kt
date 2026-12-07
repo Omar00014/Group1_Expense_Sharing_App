@@ -1,10 +1,11 @@
 package com.example.payment_app
 
+import com.example.payment_app.data.model.ActivityEntry
+import com.example.payment_app.data.model.AppNotification
+import com.example.payment_app.data.model.NotificationKind
 import com.example.payment_app.data.remote.DEFAULT_REQUEST_TIMEOUT_MS
-import com.example.payment_app.data.remote.FakeNotificationsRemote
-import com.example.payment_app.data.remote.NotificationsRemote
 import com.example.payment_app.data.remote.safeRequest
-import com.example.payment_app.data.repository.FakeOverviewRepository
+import com.example.payment_app.data.repository.OverviewRepository
 import com.example.payment_app.ui.viewmodel.NotificationsViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -20,25 +21,16 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 
-private class FailingRemote : NotificationsRemote {
-    var calls = 0
-    override suspend fun markAsRead(notificationIds: List<String>) {
-        calls++
-        throw IOException("No network connection")
-    }
-}
-
-private class RecordingRemote : NotificationsRemote {
-    val sent = mutableListOf<List<String>>()
-    override suspend fun markAsRead(notificationIds: List<String>) {
-        sent += notificationIds
-    }
-}
-
-private class HangingRemote : NotificationsRemote {
-    override suspend fun markAsRead(notificationIds: List<String>) {
-        awaitCancellation()
-    }
+private class TestOverviewRepo(
+    private val onMarkRead: suspend (List<String>) -> Unit = {},
+) : OverviewRepository {
+    override suspend fun currentUserFirstName(): String = "Alex"
+    override suspend fun activity(): List<ActivityEntry> = emptyList()
+    override suspend fun notifications(): List<AppNotification> = listOf(
+        AppNotification("n1", NotificationKind.NEW_EXPENSE, "Dinner", "Trip", 8800L, "Today", isRead = false),
+        AppNotification("n2", NotificationKind.PAYMENT_DUE, "Pay", "Apt", 1450L, "Today", isRead = false),
+    )
+    override suspend fun markNotificationsAsRead(ids: List<String>) = onMarkRead(ids)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,26 +41,33 @@ class FailedRequestTest {
 
     private val dispatcher get() = mainDispatcherRule.testDispatcher
 
-    private fun viewModel(remote: NotificationsRemote) =
-        NotificationsViewModel(FakeOverviewRepository(), remote, dispatcher)
-
     @Test
     fun failedRequest_doesNotCrash_andShowsMessage() = runTest(dispatcher) {
-        val remote = FailingRemote()
-        val vm = viewModel(remote)
+        var calls = 0
+        val repo = TestOverviewRepo {
+            calls++
+            throw IOException("No network connection")
+        }
+        val vm = NotificationsViewModel(repo, dispatcher)
+        advanceUntilIdle()
 
         vm.markAllAsRead()
         assertTrue(vm.uiState.value.unread.isEmpty())
 
         advanceUntilIdle()
-        assertEquals(1, remote.calls)
+        assertEquals(1, calls)
         assertEquals(NotificationsViewModel.REQUEST_FAILED_MESSAGE, vm.uiState.value.errorMessage)
     }
 
     @Test
     fun afterFailedRequest_appStaysUsable() = runTest(dispatcher) {
-        val remote = FailingRemote()
-        val vm = viewModel(remote)
+        var calls = 0
+        val repo = TestOverviewRepo {
+            calls++
+            throw IOException("No network connection")
+        }
+        val vm = NotificationsViewModel(repo, dispatcher)
+        advanceUntilIdle()
 
         vm.markAsRead("n1")
         advanceUntilIdle()
@@ -78,25 +77,27 @@ class FailedRequestTest {
         vm.markAsRead("n2")
         assertTrue(vm.uiState.value.unread.isEmpty())
         advanceUntilIdle()
-        assertEquals(2, remote.calls)
+        assertEquals(2, calls)
         assertEquals(NotificationsViewModel.REQUEST_FAILED_MESSAGE, vm.uiState.value.errorMessage)
     }
 
     @Test
     fun successfulRequest_showsNoMessage() = runTest(dispatcher) {
-        val remote = RecordingRemote()
-        val vm = viewModel(remote)
+        val sent = mutableListOf<List<String>>()
+        val vm = NotificationsViewModel(TestOverviewRepo { sent += it }, dispatcher)
+        advanceUntilIdle()
 
         vm.markAllAsRead()
         advanceUntilIdle()
 
-        assertEquals(listOf(listOf("n1", "n2")), remote.sent)
+        assertEquals(listOf(listOf("n1", "n2")), sent)
         assertNull(vm.uiState.value.errorMessage)
     }
 
     @Test
     fun hangingServer_timesOut_andAppDidNotWait() = runTest(dispatcher) {
-        val vm = viewModel(HangingRemote())
+        val vm = NotificationsViewModel(TestOverviewRepo { awaitCancellation() }, dispatcher)
+        advanceUntilIdle()
 
         vm.markAllAsRead()
         assertTrue(vm.uiState.value.unread.isEmpty())
@@ -116,14 +117,5 @@ class FailedRequestTest {
         assertTrue(safeRequest(dispatcher) { throw IOException("offline") }.isFailure)
         assertTrue(safeRequest(dispatcher) { throw IllegalStateException("server error") }.isFailure)
         assertTrue(safeRequest(dispatcher, timeoutMs = 1_000) { awaitCancellation() }.isFailure)
-    }
-
-    @Test
-    fun fakeRemote_failsOnlyWhenOffline() = runTest(dispatcher) {
-        val offline = FakeNotificationsRemote({ false })
-        val online = FakeNotificationsRemote({ true })
-
-        assertTrue(safeRequest(dispatcher) { offline.markAsRead(listOf("n1")) }.isFailure)
-        assertTrue(safeRequest(dispatcher) { online.markAsRead(listOf("n1")) }.isSuccess)
     }
 }
