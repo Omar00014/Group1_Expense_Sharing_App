@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.example.payment_app.ui.screens.profile.Currency
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,14 +22,17 @@ import androidx.compose.ui.unit.sp
 // Navigation is passed in from ExpenseApp.kt through callbacks.
 @Composable
 fun SignUpScreen(
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    infoMessage: String? = null,
     onBack: () -> Unit = {},
-    onSignUp: () -> Unit = {}
+    onSignUp: (fullName: String, username: String, email: String, password: String, currency: Currency) -> Unit = { _, _, _, _, _ -> }
 ) {
-    // Text typed into each field. remember preserves values across redraws.
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
+    var selectedCurrency by remember { mutableStateOf(Currency.USD) }
 
     // Column stacks everything vertically.
     // verticalScroll allows the form to scroll on smaller screens.
@@ -55,7 +61,7 @@ fun SignUpScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        AuthTextField("Password", password) {
+        AuthTextField("Password", password, isPassword = true) {
             password = it
         }
 
@@ -77,21 +83,33 @@ fun SignUpScreen(
 
         Spacer(Modifier.height(4.dp))
 
-        // Currency box - currently a visual placeholder.
+        // Currency toggle between USD and EUR.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(PillLight, RoundedCornerShape(16.dp))
+                .clickable {
+                    selectedCurrency = if (selectedCurrency == Currency.USD) Currency.EUR else Currency.USD
+                }
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "USD",
+                selectedCurrency.code,
                 color = Color.Black,
                 modifier = Modifier.weight(1f)
             )
 
-            Text("▼", color = Color.Black)
+            Text("⇄", color = Color.Black)
+        }
+
+        if (errorMessage != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
+        if (infoMessage != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(infoMessage, color = Color(0xFF81C784), fontSize = 12.sp)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -101,8 +119,13 @@ fun SignUpScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AuthButton("Back", Modifier.weight(1f), onBack)
-            AuthButton("Sign Up", Modifier.weight(1f), onSignUp)
+            AuthButton("Back", Modifier.weight(1f), enabled = !isLoading, onClick = onBack)
+            AuthButton(
+                text = if (isLoading) "Creating..." else "Sign Up",
+                modifier = Modifier.weight(1f),
+                enabled = !isLoading,
+                onClick = { onSignUp(fullName, username, email, password, selectedCurrency) }
+            )
         }
     }
 }

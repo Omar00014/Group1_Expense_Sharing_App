@@ -13,7 +13,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ fun LogoCircle(size: Dp, modifier: Modifier = Modifier) {
 fun AuthTextField(
     placeholder: String,
     value: String,
+    isPassword: Boolean = false,
     onValueChange: (String) -> Unit
 ) {
     TextField(
@@ -53,6 +55,7 @@ fun AuthTextField(
         onValueChange = onValueChange,
         placeholder = { Text(placeholder) },
         singleLine = true,
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         shape = RoundedCornerShape(16.dp),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = PillLight,
@@ -71,10 +74,12 @@ fun AuthTextField(
 fun AuthButton(
     text: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: () -> Unit = {}
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.height(52.dp),
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(
@@ -82,7 +87,7 @@ fun AuthButton(
             contentColor = Color.Black
         )
     ) {
-        Text(text, textAlign = TextAlign.Center)
+        Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -90,11 +95,13 @@ fun AuthButton(
 @Composable
 fun LoginScreen(
     modifier: Modifier = Modifier,
-    onLogin: () -> Unit = {},
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onLogin: (email: String, password: String) -> Unit = { _, _ -> },
     onSignUp: () -> Unit = {},
     onForgotPassword: () -> Unit = {}
 ) {
-    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
     Column(
@@ -109,14 +116,23 @@ fun LoginScreen(
 
         Spacer(Modifier.height(40.dp))
 
-        AuthTextField("Username", username) {
-            username = it
+        AuthTextField("Email Address", email) {
+            email = it
         }
 
         Spacer(Modifier.height(16.dp))
 
-        AuthTextField("Password", password) {
+        AuthTextField("Password", password, isPassword = true) {
             password = it
+        }
+
+        if (errorMessage != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = errorMessage,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -125,13 +141,18 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            AuthButton("Sign Up", Modifier.weight(1f), onSignUp)
-            AuthButton("Forgot\nPassword?", Modifier.weight(1f), onForgotPassword)
+            AuthButton("Sign Up", Modifier.weight(1f), enabled = !isLoading, onClick = onSignUp)
+            AuthButton("Forgot\nPassword?", Modifier.weight(1f), enabled = !isLoading, onClick = onForgotPassword)
         }
 
         Spacer(Modifier.height(12.dp))
 
-        AuthButton("Log In", Modifier.fillMaxWidth(), onLogin)
+        AuthButton(
+            text = if (isLoading) "Logging in..." else "Log In",
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !isLoading,
+            onClick = { onLogin(email, password) }
+        )
     }
 }
 
