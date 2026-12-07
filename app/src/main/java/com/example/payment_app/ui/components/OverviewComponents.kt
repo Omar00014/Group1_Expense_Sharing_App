@@ -27,7 +27,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.payment_app.ui.screens.groups.GroupSummary
-import com.example.payment_app.ui.screens.groups.sampleGroups
 import com.example.payment_app.ui.theme.Payment_AppTheme
 
 @Composable
@@ -117,7 +116,7 @@ fun GroupSummaryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            val balanceCents = group.amount.toCents()
+            val balanceCents = group.netBalanceCents
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center) {
                 Text(
                     text = formatMoney(balanceCents, showPlusSign = true),
@@ -140,7 +139,11 @@ private fun GroupSummaryCardPreview() {
     Payment_AppTheme() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionHeader(title = "My Groups", actionLabel = "See all")
-            sampleGroups.forEach { group ->
+            val previewGroups = listOf(
+                GroupSummary("1", "Weekend Trip", "4 members · 3 expenses", 6200L),
+                GroupSummary("2", "Apartment", "3 members · 7 expenses", -1450L),
+            )
+            previewGroups.forEach { group ->
                 GroupSummaryCard(group = group, onClick = {})
             }
         }
