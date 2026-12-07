@@ -62,14 +62,15 @@ fun NavGraphBuilder.groupsGraph(navController: NavHostController, state: GroupsS
             ChooseMembersScreen(
                 selected = state.draftMembers,
                 searchResults = state.searchResults(state.draftMembers),
-                onSearch = { state.searchQuery = it },
+                onSearch = { state.updateSearch(it) },
                 onAdd = { state.draftMembers.add(it) },
-                onRemove = { m -> state.draftMembers.removeAll { it.username == m.username } },
+                onRemove = { m -> state.draftMembers.removeAll { it.id == m.id } },
                 onBack = { navController.popBackStack() },
                 onFinish = {
-                    val id = state.finishDraft()
-                    navController.navigate(GroupsRoutes.overview(id)) {
-                        popUpTo(GroupsRoutes.HOME) // drop create + choose from the back stack
+                    state.finishDraft { id ->
+                        navController.navigate(GroupsRoutes.overview(id)) {
+                            popUpTo(GroupsRoutes.HOME)
+                        }
                     }
                 }
             )
@@ -78,6 +79,7 @@ fun NavGraphBuilder.groupsGraph(navController: NavHostController, state: GroupsS
         // 10 · Group overview
         composable(GroupsRoutes.OVERVIEW, arguments = groupIdArg) { entry ->
             WithGroup(entry, state) { id, group ->
+                androidx.compose.runtime.LaunchedEffect(id) { state.loadGroupDetail(id) }
                 GroupOverviewScreen(
                     group = group,
                     members = state.membersOf(id),
@@ -134,12 +136,12 @@ fun NavGraphBuilder.groupsGraph(navController: NavHostController, state: GroupsS
         // Add members to an existing group (reuses screen 09)
         composable(GroupsRoutes.ADD_MEMBERS, arguments = groupIdArg) { entry ->
             WithGroup(entry, state) { id, _ ->
-                androidx.compose.runtime.LaunchedEffect(Unit) { state.searchQuery = "" }
+                androidx.compose.runtime.LaunchedEffect(id) { state.updateSearch("") }
                 val current = state.membersOf(id)
                 ChooseMembersScreen(
                     selected = current,
                     searchResults = state.searchResults(current),
-                    onSearch = { state.searchQuery = it },
+                    onSearch = { state.updateSearch(it) },
                     onAdd = { state.addMember(id, it) },
                     onRemove = { state.removeMember(id, it) },
                     onBack = { navController.popBackStack() },

@@ -157,7 +157,10 @@ fun ChooseGroupSheet(
 private fun ChooseGroupSheetPreview() {
     Payment_AppTheme {
         ChooseGroupSheet(
-            groups = ExpenseMockData.sampleGroups,
+            groups = listOf(
+                ExpenseGroup("g1", "Weekend Trip", 4, 3, 6200L),
+                ExpenseGroup("g2", "Apartment", 3, 7, -1450L),
+            ),
             onGroupSelected = {},
             onDismiss = {}
         )

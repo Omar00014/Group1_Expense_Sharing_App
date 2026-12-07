@@ -43,8 +43,8 @@ fun GroupOverviewScreen(
             ) { Text("Edit", color = GroupColors.OnPill, style = MaterialTheme.typography.labelSmall) }
         }
         BigHeader(
-            if (group.amount >= 0) "You are owed (net)" else "You owe (net)",
-            formatMoney(group.amount, signed = false)
+            if (group.netBalanceCents >= 0L) "You are owed (net)" else "You owe (net)",
+            formatMoney(group.netBalanceCents, signed = false)
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton("Add Expense", onAddExpense, Modifier.weight(1f))
@@ -55,8 +55,8 @@ fun GroupOverviewScreen(
             items(members, key = { it.username }) { m ->
                 ListRowCard(
                     title = m.name, subtitle = m.note,
-                    endTitle = formatMoney(m.balance),
-                    endCaption = if (m.balance >= 0) "owed to you" else "owes you"
+                    endTitle = formatMoney(m.balanceCents),
+                    endCaption = if (m.balanceCents >= 0L) "owed to you" else "owes you"
                 )
             }
             item { SectionLabel("Recent activity", "See all", onSeeAllActivity) }
@@ -66,7 +66,7 @@ fun GroupOverviewScreen(
                         Text(a.title, color = GroupColors.Text, style = MaterialTheme.typography.bodyMedium)
                         Text(a.subtitle, color = GroupColors.Muted, style = MaterialTheme.typography.labelSmall)
                     }
-                    Text(formatMoney(a.amount, signed = false), color = GroupColors.Text, style = MaterialTheme.typography.bodyMedium)
+                    Text(formatMoney(a.amountCents, signed = false), color = GroupColors.Text, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -158,11 +158,11 @@ fun ManageMembersScreen(
         LazyColumn(Modifier.weight(1f)) {
             item { SectionLabel("Members", "${members.size} total") }
             items(members, key = { it.username }) { m ->
-                val canRemove = !m.isYou && m.balance == 0.0
+                val canRemove = !m.isYou && m.balanceCents == 0L
                 ListRowCard(
                     title = m.name,
                     subtitle = if (m.isYou) "${m.username} · you" else m.username,
-                    endTitle = formatMoney(m.balance),
+                    endTitle = formatMoney(m.balanceCents),
                     endCaption = when {
                         m.isYou -> "You"
                         canRemove -> "Remove"
