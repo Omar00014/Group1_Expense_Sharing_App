@@ -46,7 +46,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.payment_app.data.repository.FakeOverviewRepository
 import com.example.payment_app.data.model.ActivityEntry
 import com.example.payment_app.data.model.ActivityType
 import com.example.payment_app.ui.components.InitialAvatar
@@ -55,7 +54,6 @@ import com.example.payment_app.ui.components.countLabel
 import com.example.payment_app.ui.components.formatMoney
 import com.example.payment_app.ui.components.netBalanceCents
 import com.example.payment_app.ui.screens.groups.GroupSummary
-import com.example.payment_app.ui.screens.groups.sampleGroups
 import com.example.payment_app.ui.theme.Payment_AppTheme
 
 @Composable
@@ -271,13 +269,17 @@ private fun HistoryEntryCard(entry: ActivityEntry, onClick: () -> Unit, modifier
     }
 }
 
-private fun previewState(): ActivityUiState {
-    val repository = FakeOverviewRepository()
-    return ActivityUiState(
-        entries = repository.activity(),
-        isShowingCachedData = true,
-    )
-}
+private fun previewGroups() = listOf(
+    GroupSummary("1", "Weekend Trip", "4 members · 3 expenses", 6200L),
+    GroupSummary("2", "Apartment", "3 members · 7 expenses", -1450L),
+)
+
+private fun previewState(): ActivityUiState = ActivityUiState(
+    entries = listOf(
+        ActivityEntry("a1", ActivityType.EXPENSE, "Jordan", "Jordan paid Dinner", "1", "Weekend Trip", "split 4 ways", 8800L, "Today"),
+    ),
+    isShowingCachedData = false,
+)
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
@@ -286,7 +288,7 @@ private fun ActivityContentPreview() {
         Surface {
             ActivityContent(
                 uiState = previewState(),
-                groups = sampleGroups,
+                groups = previewGroups(),
                 onTypeFilterChange = {}, onGroupFilterChange = {}, onOpenNotifications = {}, onEntryClick = {},
             )
         }
@@ -300,7 +302,7 @@ private fun TransactionHistoryEmptyPreview() {
         Surface {
             ActivityContent(
                 uiState = previewState().copy(typeFilter = ActivityTypeFilter.SETTLEMENTS, entries = emptyList()),
-                groups = sampleGroups,
+                groups = previewGroups(),
                 onTypeFilterChange = {}, onGroupFilterChange = {}, onOpenNotifications = {}, onEntryClick = {},
             )
         }
