@@ -31,15 +31,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.payment_app.data.repository.FakeOverviewRepository
 import com.example.payment_app.data.model.ActivityEntry
+import com.example.payment_app.data.model.ActivityType
 import com.example.payment_app.ui.components.GroupSummaryCard
 import com.example.payment_app.ui.components.InitialAvatar
 import com.example.payment_app.ui.components.SectionHeader
 import com.example.payment_app.ui.components.formatMoney
 import com.example.payment_app.ui.components.netBalanceCents
 import com.example.payment_app.ui.screens.groups.GroupSummary
-import com.example.payment_app.ui.screens.groups.sampleGroups
 import com.example.payment_app.ui.theme.Payment_AppTheme
 import kotlin.math.abs
 
@@ -197,14 +196,27 @@ private fun EmptyText(text: String) {
     )
 }
 
+private fun previewHomeGroups() = listOf(
+    GroupSummary("1", "Weekend Trip", "4 members · 3 expenses", 6200L),
+    GroupSummary("2", "Apartment", "3 members · 7 expenses", -1450L),
+)
+
+private fun previewHomeState(greeting: String) = HomeUiState(
+    greeting = greeting,
+    userFirstName = "Alex",
+    recentActivity = listOf(
+        ActivityEntry("a1", ActivityType.EXPENSE, "Jordan", "Jordan paid Dinner", "1", "Weekend Trip", "split 4 ways", 8800L, "Today"),
+    ),
+)
+
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 private fun HomeContentPreview() {
     Payment_AppTheme() {
         Surface {
             HomeContent(
-                uiState = HomeViewModel.buildState(FakeOverviewRepository(), hour = 9),
-                groups = sampleGroups,
+                uiState = previewHomeState("Good morning"),
+                groups = previewHomeGroups(),
                 onAddExpense = {}, onPayShare = {}, onSeeAllGroups = {}, onGroupClick = {},
                 onSeeAllActivity = {}, onProfileClick = {},
             )
@@ -218,8 +230,8 @@ private fun HomeContentDarkPreview() {
     Payment_AppTheme() {
         Surface {
             HomeContent(
-                uiState = HomeViewModel.buildState(FakeOverviewRepository(), hour = 20),
-                groups = sampleGroups,
+                uiState = previewHomeState("Good evening"),
+                groups = previewHomeGroups(),
                 onAddExpense = {}, onPayShare = {}, onSeeAllGroups = {}, onGroupClick = {},
                 onSeeAllActivity = {}, onProfileClick = {},
             )
