@@ -45,9 +45,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.payment_app.data.remote.AndroidNetworkStatus
-import com.example.payment_app.data.remote.FakeNotificationsRemote
-import com.example.payment_app.data.repository.FakeOverviewRepository
 import com.example.payment_app.data.model.AppNotification
 import com.example.payment_app.data.model.NotificationKind
 import com.example.payment_app.ui.components.InitialAvatar
@@ -93,12 +90,7 @@ fun NotificationsScreen(
 }
 
 @Composable
-private fun defaultNotificationsViewModel(): NotificationsViewModel {
-    val context = LocalContext.current.applicationContext
-    return viewModel {
-        NotificationsViewModel(remote = FakeNotificationsRemote(AndroidNetworkStatus(context)))
-    }
-}
+private fun defaultNotificationsViewModel(): NotificationsViewModel = viewModel()
 
 
 @Composable
@@ -277,9 +269,13 @@ private fun ReadNotificationRow(notification: AppNotification, onClick: () -> Un
     }
 }
 
-private fun previewState() = FakeOverviewRepository().let {
-    NotificationsUiState(userFirstName = it.currentUserFirstName(), notifications = it.notifications())
-}
+private fun previewState() = NotificationsUiState(
+    userFirstName = "Alex",
+    notifications = listOf(
+        AppNotification("n1", NotificationKind.NEW_EXPENSE, "Jordan added Dinner", "Weekend Trip · $88.00", 8800L, "2m ago", false),
+        AppNotification("n2", NotificationKind.SETTLEMENT, "Sam settled with you", "Weekend Trip · 2d ago", 2200L, "2d ago", true),
+    ),
+)
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
