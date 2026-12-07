@@ -47,28 +47,33 @@ fun EditExpenseScreen(
     onSave: (ExpenseItem) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    groups: List<ExpenseGroup> = ExpenseMockData.sampleGroups,
-    members: List<ExpenseMember> = ExpenseMockData.allMembers
+    groups: List<ExpenseGroup> = emptyList(),
+    members: List<ExpenseMember> = emptyList()
 ) {
     var title by rememberSaveable { mutableStateOf(expenseItem.title) }
-    var amountInput by rememberSaveable { mutableStateOf(expenseItem.amount.toString()) }
+    var amountInput by rememberSaveable {
+        mutableStateOf(String.format(java.util.Locale.US, "%.2f", expenseItem.amountCents / 100.0))
+    }
     var selectedPayer by remember { mutableStateOf(expenseItem.payer) }
     var selectedGroup by remember { mutableStateOf(expenseItem.group) }
     var dateString by rememberSaveable { mutableStateOf(expenseItem.date) }
     var receiptName by rememberSaveable { mutableStateOf(expenseItem.receiptName) }
 
-    val amountDouble = amountInput.toDoubleOrNull() ?: 0.0
+    val amountCents = ((amountInput.toDoubleOrNull() ?: 0.0) * 100).toLong()
     val activeMembers = expenseItem.splits.filter { it.isSelected }.map { it.member }
     val memberCount = if (activeMembers.isNotEmpty()) activeMembers.size else selectedGroup.memberCount
-    val perPersonAmount = if (memberCount > 0) amountDouble / memberCount else 0.0
+    val perPersonCents = if (memberCount > 0) amountCents / memberCount else 0L
     val memberNamesList = activeMembers.joinToString(", ") { it.fullName.split(" ").first() }
 
     val updatedExpense = expenseItem.copy(
         title = title.ifBlank { "Untitled Expense" },
-        amount = amountDouble,
+        amountCents = amountCents,
         payer = selectedPayer,
         group = selectedGroup,
         date = dateString,
+        splits = expenseItem.splits.map { s ->
+            if (s.isSelected) s.copy(amountCents = perPersonCents) else s
+        },
         receiptName = receiptName
     )
 
@@ -190,7 +195,7 @@ fun EditExpenseScreen(
             // Split Selector Row
             FormSelectionRow(
                 label = "Split",
-                value = "Equal - $memberCount x $${String.format(Locale.US, "%.2f", perPersonAmount)}",
+                value = "Equal - $memberCount x ${com.example.payment_app.ui.components.formatMoney(perPersonCents)}",
                 subtitle = if (memberNamesList.isNotBlank()) memberNamesList else null,
                 onClick = { /* Split config trigger */ }
             )
@@ -221,7 +226,7 @@ fun EditExpenseScreen(
         // Action Buttons
         PrimaryPillButton(
             text = "Save",
-            enabled = title.isNotBlank() && amountDouble > 0,
+            enabled = title.isNotBlank() && amountCents > 0L,
             onClick = { onSave(updatedExpense) }
         )
 
@@ -239,8 +244,18 @@ fun EditExpenseScreen(
 private fun EditExpenseScreenPreview() {
     Payment_AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
+            val previewMember = ExpenseMember("1", "Alex Taylor", "@alex")
+            val previewGroup = ExpenseGroup("g1", "Weekend Trip", 4, 3, 6200L)
             EditExpenseScreen(
-                expenseItem = ExpenseMockData.sampleDinnerExpense,
+                expenseItem = ExpenseItem(
+                    id = "e1",
+                    title = "Dinner",
+                    amountCents = 8800L,
+                    payer = previewMember,
+                    group = previewGroup,
+                    date = "Today",
+                    splits = listOf(ExpenseSplit(previewMember, 8800L, true)),
+                ),
                 onSave = {},
                 onCancel = {}
             )

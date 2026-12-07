@@ -45,7 +45,7 @@ fun ExpenseDetailsScreen(
 ) {
     val activeSplits = expenseItem.splits.filter { it.isSelected }
     val splitCount = activeSplits.size
-    val perPersonAmount = if (splitCount > 0) expenseItem.amount / splitCount else 0.0
+    val perPersonCents = if (splitCount > 0) expenseItem.amountCents / splitCount else 0L
 
     Column(
         modifier = modifier
@@ -107,7 +107,7 @@ fun ExpenseDetailsScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "$${String.format(Locale.US, "%.2f", expenseItem.amount)}",
+                text = com.example.payment_app.ui.components.formatMoney(expenseItem.amountCents),
                 style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -149,7 +149,7 @@ fun ExpenseDetailsScreen(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                "$splitCount people - $${String.format(Locale.US, "%.2f", perPersonAmount)} each",
+                "$splitCount people - ${com.example.payment_app.ui.components.formatMoney(perPersonCents)} each",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -160,7 +160,7 @@ fun ExpenseDetailsScreen(
             activeSplits.forEach { split ->
                 MemberSplitRow(
                     member = split.member,
-                    amount = split.amount,
+                    amountCents = split.amountCents,
                     selected = true,
                     showCheckbox = false
                 )
@@ -204,8 +204,18 @@ fun ExpenseDetailsScreen(
 private fun ExpenseDetailsScreenPreview() {
     Payment_AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
+            val previewMember = ExpenseMember("1", "Alex Taylor", "@alex")
+            val previewGroup = ExpenseGroup("g1", "Weekend Trip", 4, 3, 6200L)
             ExpenseDetailsScreen(
-                expenseItem = ExpenseMockData.sampleDinnerExpense,
+                expenseItem = ExpenseItem(
+                    id = "e1",
+                    title = "Dinner",
+                    amountCents = 8800L,
+                    payer = previewMember,
+                    group = previewGroup,
+                    date = "Today",
+                    splits = listOf(ExpenseSplit(previewMember, 8800L, true)),
+                ),
                 onEditExpense = {},
                 onBack = {}
             )

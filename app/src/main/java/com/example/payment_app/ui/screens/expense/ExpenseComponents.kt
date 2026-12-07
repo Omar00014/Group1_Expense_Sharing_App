@@ -84,24 +84,24 @@ fun GroupSelectionCard(
 
             // Right Balance Tag
             Column(horizontalAlignment = Alignment.End) {
-                val balanceColor = if (group.netBalance > 0) {
-                    Color(0xFF81C784) // Soft light green
-                } else if (group.netBalance < 0) {
-                    Color(0xFFE57373) // Soft light red/pink
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                val balanceColor = when {
+                    group.netBalanceCents > 0L -> Color(0xFF81C784)
+                    group.netBalanceCents < 0L -> Color(0xFFE57373)
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                val prefix = if (group.netBalance > 0) "+$" else if (group.netBalance < 0) "-$" else "$"
-                val absVal = kotlin.math.abs(group.netBalance)
                 Text(
-                    text = "$prefix${String.format(Locale.US, "%.2f", absVal)}",
+                    text = com.example.payment_app.ui.components.formatMoney(group.netBalanceCents, showPlusSign = true),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = balanceColor
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (group.netBalance > 0) "owed to you" else if (group.netBalance < 0) "you owe" else "settled",
+                    text = when {
+                        group.netBalanceCents > 0L -> "owed to you"
+                        group.netBalanceCents < 0L -> "you owe"
+                        else -> "settled"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -113,7 +113,7 @@ fun GroupSelectionCard(
 @Composable
 fun MemberSplitRow(
     member: ExpenseMember,
-    amount: Double,
+    amountCents: Long,
     modifier: Modifier = Modifier,
     selected: Boolean = true,
     showCheckbox: Boolean = false,
@@ -168,7 +168,7 @@ fun MemberSplitRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "$${String.format(Locale.US, "%.2f", amount)}",
+                        text = com.example.payment_app.ui.components.formatMoney(amountCents),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
