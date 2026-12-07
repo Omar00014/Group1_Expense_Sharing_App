@@ -278,8 +278,8 @@ private fun ConfirmPaymentScreenPreview() {
     Payment_AppTheme {
         Surface(color = FigmaBackground) {
             ConfirmPaymentScreen(
-                context = PaymentShareContext(),
-                card = defaultSavedCards.first(),
+                context = PaymentShareContext(groupName = "Apartment", membersCount = 3, expensesCount = 7, recipientName = "Maya", recipientHandle = "@maya", amountCents = 1450L),
+                card = PaymentCard("card_1", "Alex Taylor", "•••• •••• •••• 4242", "4242", "12/28", CardBrand.VISA, isDefault = true),
                 onConfirm = {},
                 onBack = {},
                 onEditDetails = {}

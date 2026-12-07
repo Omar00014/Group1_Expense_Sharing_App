@@ -55,13 +55,13 @@ fun SplitExpenseScreen(
 
     val allMembers = expenseItem.splits.map { it.member }
     val selectedCount = selectedMembersMap.values.count { it }
-    val perPersonAmount = if (selectedCount > 0) expenseItem.amount / selectedCount else 0.0
+    val perPersonCents = if (selectedCount > 0) expenseItem.amountCents / selectedCount else 0L
 
     val updatedSplits = expenseItem.splits.map { split ->
         val isSel = selectedMembersMap[split.member.id] ?: false
         split.copy(
             isSelected = isSel,
-            amount = if (isSel) perPersonAmount else 0.0
+            amountCents = if (isSel) perPersonCents else 0L
         )
     }
 
@@ -125,7 +125,7 @@ fun SplitExpenseScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "$${String.format(Locale.US, "%.2f", expenseItem.amount)}",
+                text = com.example.payment_app.ui.components.formatMoney(expenseItem.amountCents),
                 style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -225,7 +225,7 @@ fun SplitExpenseScreen(
                 val isSel = selectedMembersMap[member.id] ?: false
                 MemberSplitRow(
                     member = member,
-                    amount = if (isSel) perPersonAmount else 0.0,
+                    amountCents = if (isSel) perPersonCents else 0L,
                     selected = isSel,
                     showCheckbox = true,
                     onClick = {
@@ -243,7 +243,7 @@ fun SplitExpenseScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "$selectedCount members x $${String.format(Locale.US, "%.2f", perPersonAmount)} = $${String.format(Locale.US, "%.2f", expenseItem.amount)}",
+                text = "$selectedCount members x ${com.example.payment_app.ui.components.formatMoney(perPersonCents)} = ${com.example.payment_app.ui.components.formatMoney(expenseItem.amountCents)}",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -283,8 +283,18 @@ fun SplitExpenseScreen(
 private fun SplitExpenseScreenPreview() {
     Payment_AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
+            val previewMember = ExpenseMember("1", "Alex Taylor", "@alex")
+            val previewGroup = ExpenseGroup("g1", "Weekend Trip", 4, 3, 6200L)
             SplitExpenseScreen(
-                expenseItem = ExpenseMockData.sampleDinnerExpense,
+                expenseItem = ExpenseItem(
+                    id = "e1",
+                    title = "Dinner",
+                    amountCents = 8800L,
+                    payer = previewMember,
+                    group = previewGroup,
+                    date = "Today",
+                    splits = listOf(ExpenseSplit(previewMember, 8800L, true)),
+                ),
                 onConfirmSplit = {},
                 onBack = {}
             )

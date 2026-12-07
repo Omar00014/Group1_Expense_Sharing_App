@@ -223,7 +223,7 @@ private fun AddEditCardScreenPreview() {
     Payment_AppTheme {
         Surface(color = FigmaBackground) {
             AddEditCardScreen(
-                cardToEdit = defaultSavedCards.first(),
+                cardToEdit = PaymentCard("card_1", "Alex Taylor", "•••• •••• •••• 4242", "4242", "12/28", CardBrand.VISA, isDefault = true),
                 onSaveCard = {},
                 onCancel = {}
             )
