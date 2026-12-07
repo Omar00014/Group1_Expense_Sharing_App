@@ -125,7 +125,7 @@ private fun PaymentMethodsScreenPreview() {
     Payment_AppTheme {
         Surface(color = FigmaBackground) {
             PaymentMethodsScreen(
-                cards = defaultSavedCards,
+                cards = listOf(PaymentCard("card_1", "Alex Taylor", "•••• •••• •••• 4242", "4242", "12/28", CardBrand.VISA, isDefault = true)),
                 onAddCard = {},
                 onManageCard = {},
                 onBack = {}

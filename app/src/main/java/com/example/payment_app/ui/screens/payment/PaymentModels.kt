@@ -1,7 +1,8 @@
 package com.example.payment_app.ui.screens.payment
 
-import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.mapSaver
+import com.example.payment_app.ui.components.formatMoney
 
 enum class CardBrand(val displayName: String) {
     VISA("Visa"),
@@ -55,16 +56,18 @@ val PaymentCardSaver: Saver<PaymentCard, Any> = mapSaver(
 )
 
 data class PaymentShareContext(
-    val groupName: String = "Apartment",
-    val membersCount: Int = 3,
-    val expensesCount: Int = 7,
-    val recipientName: String = "Maya",
-    val recipientHandle: String = "@maya",
-    val amount: Double = 14.50,
+    val groupId: String = "",
+    val groupName: String = "",
+    val membersCount: Int = 0,
+    val expensesCount: Int = 0,
+    val recipientId: String = "",
+    val recipientName: String = "",
+    val recipientHandle: String = "",
+    val amountCents: Long = 0L,
     val note: String = ""
 ) {
     val formattedAmount: String
-        get() = String.format("$%.2f", amount)
+        get() = formatMoney(amountCents)
 
     val groupSubtitle: String
         get() = "$membersCount members · $expensesCount expenses"
@@ -79,65 +82,46 @@ data class PaymentShareContext(
 val PaymentShareContextSaver: Saver<PaymentShareContext, Any> = mapSaver(
     save = {
         mapOf(
+            "groupId" to it.groupId,
             "groupName" to it.groupName,
             "membersCount" to it.membersCount,
             "expensesCount" to it.expensesCount,
+            "recipientId" to it.recipientId,
             "recipientName" to it.recipientName,
             "recipientHandle" to it.recipientHandle,
-            "amount" to it.amount,
+            "amountCents" to it.amountCents,
             "note" to it.note
         )
     },
     restore = { map ->
         PaymentShareContext(
-            groupName = map["groupName"] as String,
-            membersCount = map["membersCount"] as Int,
-            expensesCount = map["expensesCount"] as Int,
-            recipientName = map["recipientName"] as String,
-            recipientHandle = map["recipientHandle"] as String,
-            amount = (map["amount"] as Number).toDouble(),
-            note = map["note"] as String
+            groupId = (map["groupId"] as? String).orEmpty(),
+            groupName = (map["groupName"] as? String).orEmpty(),
+            membersCount = (map["membersCount"] as? Int) ?: 0,
+            expensesCount = (map["expensesCount"] as? Int) ?: 0,
+            recipientId = (map["recipientId"] as? String).orEmpty(),
+            recipientName = (map["recipientName"] as? String).orEmpty(),
+            recipientHandle = (map["recipientHandle"] as? String).orEmpty(),
+            amountCents = (map["amountCents"] as? Number)?.toLong() ?: 0L,
+            note = (map["note"] as? String).orEmpty()
         )
     }
 )
 
 data class PaymentReceipt(
-    val referenceId: String = "REF-AP-2026-0424",
-    val formattedDate: String = "24 Apr 2026 · 09:41 AM",
-    val fromUser: String = "Alex",
-    val toUser: String = "Maya @maya",
-    val groupName: String = "Apartment",
+    val referenceId: String = "",
+    val formattedDate: String = "",
+    val fromUser: String = "",
+    val toUser: String = "",
+    val groupName: String = "",
     val status: String = "Paid",
-    val amount: Double = 14.50,
-    val cardMethod: String = "Visa •••• 4242",
-    val remainingDebt: Double = 0.00
+    val amountCents: Long = 0L,
+    val cardMethod: String = "",
+    val remainingDebtCents: Long = 0L
 ) {
     val formattedAmount: String
-        get() = String.format("$%.2f", amount)
+        get() = formatMoney(amountCents)
 
     val formattedRemainingDebt: String
-        get() = String.format("$%.2f", remainingDebt)
+        get() = formatMoney(remainingDebtCents)
 }
-
-val defaultSavedCards = listOf(
-    PaymentCard(
-        id = "card_1",
-        cardholderName = "Alex Taylor",
-        cardNumberMasked = "•••• •••• •••• 4242",
-        last4 = "4242",
-        expiryDate = "12/28",
-        brand = CardBrand.VISA,
-        isDefault = true,
-        isBackup = false
-    ),
-    PaymentCard(
-        id = "card_2",
-        cardholderName = "Alex Taylor",
-        cardNumberMasked = "•••• •••• •••• 1881",
-        last4 = "1881",
-        expiryDate = "12/28",
-        brand = CardBrand.MASTERCARD,
-        isDefault = false,
-        isBackup = true
-    )
-)
