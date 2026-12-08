@@ -534,8 +534,8 @@ private fun PayMyShareScreenPreview() {
     Payment_AppTheme {
         Surface(color = FigmaBackground) {
             PayMyShareScreen(
-                context = PaymentShareContext(),
-                savedCards = defaultSavedCards,
+                context = PaymentShareContext(groupName = "Apartment", membersCount = 3, expensesCount = 7, recipientName = "Maya", recipientHandle = "@maya", amountCents = 1450L),
+                savedCards = listOf(PaymentCard("card_1", "Alex Taylor", "•••• •••• •••• 4242", "4242", "12/28", CardBrand.VISA, isDefault = true)),
                 onBack = {},
                 onClose = {},
                 onProceedToConfirm = { _, _ -> },

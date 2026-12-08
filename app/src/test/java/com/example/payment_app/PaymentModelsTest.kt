@@ -4,7 +4,6 @@ import com.example.payment_app.ui.screens.payment.CardBrand
 import com.example.payment_app.ui.screens.payment.PaymentCard
 import com.example.payment_app.ui.screens.payment.PaymentReceipt
 import com.example.payment_app.ui.screens.payment.PaymentShareContext
-import com.example.payment_app.ui.screens.payment.defaultSavedCards
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,7 +37,7 @@ class PaymentModelsTest {
             expensesCount = 7,
             recipientName = "Maya",
             recipientHandle = "@maya",
-            amount = 14.50
+            amountCents = 1_450L
         )
 
         assertEquals("$14.50", context.formattedAmount)
@@ -51,26 +50,13 @@ class PaymentModelsTest {
     fun paymentReceipt_formatsCorrectly() {
         val receipt = PaymentReceipt(
             referenceId = "REF-AP-2026-0424",
-            amount = 14.50,
-            remainingDebt = 0.00
+            amountCents = 1_450L,
+            remainingDebtCents = 0L
         )
 
         assertEquals("REF-AP-2026-0424", receipt.referenceId)
         assertEquals("$14.50", receipt.formattedAmount)
         assertEquals("$0.00", receipt.formattedRemainingDebt)
         assertEquals("Paid", receipt.status)
-    }
-
-    @Test
-    fun defaultCards_containExpectedInitialCards() {
-        assertEquals(2, defaultSavedCards.size)
-
-        val defaultCard = defaultSavedCards.first { it.isDefault }
-        assertEquals("4242", defaultCard.last4)
-        assertEquals(CardBrand.VISA, defaultCard.brand)
-
-        val backupCard = defaultSavedCards.first { it.isBackup }
-        assertEquals("1881", backupCard.last4)
-        assertEquals(CardBrand.MASTERCARD, backupCard.brand)
     }
 }

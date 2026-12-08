@@ -27,13 +27,13 @@ import kotlin.collections.filter
 @Composable
 fun GroupsScreen(
     modifier: Modifier = Modifier,
-    groups: List<GroupSummary> = sampleGroups,
+    groups: List<GroupSummary> = emptyList(),
     onCreateGroup: () -> Unit = {},
     onGroupClick: (GroupSummary) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = groups.filter { it.name.contains(query, ignoreCase = true) }
-    val net = groups.sumOf { it.amount }
+    val net = groups.sumOf { it.netBalanceCents }
 
     Column(
         modifier.fillMaxSize().background(GroupColors.Bg).padding(horizontal = 16.dp, vertical = 12.dp)
@@ -51,8 +51,8 @@ fun GroupsScreen(
                 ListRowCard(
                     title = g.name,
                     subtitle = g.subtitle,
-                    endTitle = formatMoney(g.amount),
-                    endCaption = if (g.amount >= 0) "owed to you" else "you owe",
+                    endTitle = formatMoney(g.netBalanceCents),
+                    endCaption = if (g.netBalanceCents >= 0L) "owed to you" else "you owe",
                     onClick = { onGroupClick(g) }
                 )
             }
@@ -63,5 +63,12 @@ fun GroupsScreen(
 @Preview(showBackground = true)
 @Composable
 private fun GroupsScreenPreview() {
-    Payment_AppTheme { GroupsScreen() }
+    Payment_AppTheme {
+        GroupsScreen(
+            groups = listOf(
+                GroupSummary("1", "Weekend Trip", "4 members · 3 expenses", 6200L),
+                GroupSummary("2", "Apartment", "3 members · 7 expenses", -1450L),
+            )
+        )
+    }
 }

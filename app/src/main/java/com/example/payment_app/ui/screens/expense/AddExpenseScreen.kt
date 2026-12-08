@@ -54,31 +54,31 @@ fun AddExpenseScreen(
     onSaveDraft: (ExpenseItem) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    groups: List<ExpenseGroup> = ExpenseMockData.sampleGroups,
-    members: List<ExpenseMember> = ExpenseMockData.allMembers
+    groups: List<ExpenseGroup> = emptyList(),
+    members: List<ExpenseMember> = emptyList()
 ) {
-    var title by rememberSaveable { mutableStateOf("Dinner") }
-    var amountInput by rememberSaveable { mutableStateOf("88.00") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var amountInput by rememberSaveable { mutableStateOf("") }
     var selectedGroup by remember { mutableStateOf(initialGroup) }
-    var selectedPayer by remember { mutableStateOf(members.firstOrNull { it.username == "@jordan" } ?: members.first()) }
-    var dateString by rememberSaveable { mutableStateOf("Today, 12:30 PM") }
+    var selectedPayer by remember { mutableStateOf(members.firstOrNull() ?: ExpenseMember("0", "You", "@you")) }
+    var dateString by rememberSaveable { mutableStateOf("Today") }
     var receiptName by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val amountDouble = amountInput.toDoubleOrNull() ?: 0.0
-    val memberCount = selectedGroup.memberCount
-    val perPersonAmount = if (memberCount > 0) amountDouble / memberCount else 0.0
+    val amountCents = ((amountInput.toDoubleOrNull() ?: 0.0) * 100).toLong()
+    val splitMembers = if (members.isNotEmpty()) members else listOf(selectedPayer)
+    val perPersonCents = if (splitMembers.isNotEmpty()) amountCents / splitMembers.size else 0L
 
     val currentExpenseItem = ExpenseItem(
         id = "new_expense",
         title = title.ifBlank { "Untitled Expense" },
-        amount = amountDouble,
+        amountCents = amountCents,
         currency = "USD",
         payer = selectedPayer,
         group = selectedGroup,
         date = dateString,
         splitType = "Equal split",
-        splits = members.take(memberCount).map {
-            ExpenseSplit(it, perPersonAmount, true)
+        splits = splitMembers.map {
+            ExpenseSplit(it, perPersonCents, true)
         },
         receiptName = receiptName
     )
@@ -248,7 +248,7 @@ fun AddExpenseScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "$memberCount people x $${String.format(Locale.US, "%.2f", perPersonAmount)} = $${String.format(Locale.US, "%.2f", amountDouble)}",
+                    "${splitMembers.size} people x ${com.example.payment_app.ui.components.formatMoney(perPersonCents)} = ${com.example.payment_app.ui.components.formatMoney(amountCents)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -279,7 +279,7 @@ fun AddExpenseScreen(
         PrimaryPillButton(
             text = "Continue",
             onClick = { onContinueToSplit(currentExpenseItem) },
-            enabled = title.isNotBlank() && amountDouble > 0
+            enabled = title.isNotBlank() && amountCents > 0L
         )
 
         Spacer(Modifier.height(10.dp))
@@ -299,7 +299,7 @@ private fun AddExpenseScreenPreview() {
     Payment_AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             AddExpenseScreen(
-                initialGroup = ExpenseMockData.weekendTripGroup,
+                initialGroup = ExpenseGroup("g1", "Weekend Trip", 4, 3, 6200L),
                 onContinueToSplit = {},
                 onSaveDraft = {},
                 onDismiss = {}

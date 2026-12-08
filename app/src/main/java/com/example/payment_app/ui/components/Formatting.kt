@@ -7,7 +7,7 @@ import kotlin.math.roundToLong
 
 fun Double.toCents(): Long = (this * 100).roundToLong()
 
-fun netBalanceCents(groups: List<GroupSummary>): Long = groups.sumOf { it.amount.toCents() }
+fun netBalanceCents(groups: List<GroupSummary>): Long = groups.sumOf { it.netBalanceCents }
 
 fun formatMoney(cents: Long, currencySymbol: String = "$", showPlusSign: Boolean = false): String {
     val absolute = abs(cents)

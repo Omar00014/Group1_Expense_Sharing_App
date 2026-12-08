@@ -4,73 +4,158 @@ import com.example.payment_app.data.model.ActivityEntry
 import com.example.payment_app.data.model.ActivityType
 import com.example.payment_app.data.model.AppNotification
 import com.example.payment_app.data.model.NotificationKind
+import com.example.payment_app.data.remote.SupabaseClientProvider
+import com.example.payment_app.data.remote.dto.ExpenseDto
+import com.example.payment_app.data.remote.dto.ExpenseSplitDto
+import com.example.payment_app.data.remote.dto.GroupDto
+import com.example.payment_app.data.remote.dto.NotificationDto
+import com.example.payment_app.data.remote.dto.SettlementDto
+import com.example.payment_app.data.remote.dto.UserDto
+import com.example.payment_app.ui.components.countLabel
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data class NotificationReadUpdateDto(
+    @SerialName("is_read") val isRead: Boolean,
+)
 
 interface OverviewRepository {
-    fun currentUserFirstName(): String
-    fun activity(): List<ActivityEntry>
-    fun notifications(): List<AppNotification>
-
-    fun isShowingCachedData(): Boolean
+    suspend fun currentUserFirstName(): String
+    suspend fun activity(): List<ActivityEntry>
+    suspend fun notifications(): List<AppNotification>
+    suspend fun markNotificationsAsRead(ids: List<String>)
+    fun isShowingCachedData(): Boolean = false
 }
 
-class FakeOverviewRepository : OverviewRepository {
+class SupabaseOverviewRepository(
+    private val client: SupabaseClient = SupabaseClientProvider.client,
+) : OverviewRepository {
 
-    override fun currentUserFirstName(): String = "Alex"
+    private fun currentUserId(): String =
+        client.auth.currentUserOrNull()?.id ?: error("User not authenticated")
 
-    override fun activity(): List<ActivityEntry> = listOf(
-        ActivityEntry(
-            id = "a1", type = ActivityType.EXPENSE, actorName = "Jordan", title = "Jordan paid Dinner",
-            groupId = "1", groupName = "Weekend Trip", detail = "split 4 ways",
-            amountCents = 8_800, dateLabel = "Today",
-        ),
-        ActivityEntry(
-            id = "a2", type = ActivityType.EXPENSE, actorName = "You", title = "You paid Groceries",
-            groupId = "2", groupName = "Apartment", detail = "split 3 ways",
-            amountCents = 4_350, dateLabel = "Yesterday",
-        ),
-        ActivityEntry(
-            id = "a3", type = ActivityType.SETTLEMENT, actorName = "Sam", title = "Sam settled up with you",
-            groupId = "1", groupName = "Weekend Trip", detail = "settled",
-            amountCents = 2_200, dateLabel = "2d ago",
-        ),
-        ActivityEntry(
-            id = "a4", type = ActivityType.EXPENSE, actorName = "Maya", title = "Maya paid Internet",
-            groupId = "2", groupName = "Apartment", detail = "split 3 ways",
-            amountCents = 3_000, dateLabel = "3d ago",
-        ),
-        ActivityEntry(
-            id = "a5", type = ActivityType.EXPENSE, actorName = "You", title = "You paid Fuel",
-            groupId = "1", groupName = "Weekend Trip", detail = "split 4 ways",
-            amountCents = 6_400, dateLabel = "4d ago",
-        ),
-    )
+    override suspend fun currentUserFirstName(): String {
+        val uid = client.auth.currentUserOrNull()?.id ?: return ""
+        val user = client.from("users")
+            .select { filter { eq("id", uid) } }
+            .decodeSingleOrNull<UserDto>()
+        val fullName = user?.fullName.orEmpty().trim()
+        return fullName.substringBefore(" ").ifBlank { user?.username.orEmpty() }
+    }
 
-    override fun notifications(): List<AppNotification> = listOf(
-        AppNotification(
-            id = "n1", kind = NotificationKind.NEW_EXPENSE, title = "Jordan added Dinner",
-            subtitle = "Weekend Trip · $88.00", amountCents = 8_800, timeLabel = "2m ago", isRead = false,
-        ),
-        AppNotification(
-            id = "n2", kind = NotificationKind.PAYMENT_DUE, title = "Pay Maya",
-            subtitle = "Apartment · $14.50", amountCents = 1_450, timeLabel = "Today", isRead = false,
-        ),
-        AppNotification(
-            id = "n3", kind = NotificationKind.SETTLEMENT, title = "Sam settled with you",
-            subtitle = "Weekend Trip · 2d ago", amountCents = 2_200, timeLabel = "2d ago", isRead = true,
-        ),
-        AppNotification(
-            id = "n4", kind = NotificationKind.SYNC, title = "Groceries synced successfully",
-            subtitle = "Apartment · Saved after reconnecting", amountCents = null, timeLabel = "Yesterday", isRead = true,
-        ),
-        AppNotification(
-            id = "n5", kind = NotificationKind.SETTLEMENT, title = "Emma settled with you",
-            subtitle = "Coffee Run · 3d ago", amountCents = 3_100, timeLabel = "3d ago", isRead = true,
-        ),
-        AppNotification(
-            id = "n6", kind = NotificationKind.SYNC, title = "Weekend Trip synced",
-            subtitle = "Weekend Trip · 4d ago", amountCents = null, timeLabel = "4d ago", isRead = true,
-        ),
-    )
+    override suspend fun activity(): List<ActivityEntry> {
+        val uid = currentUserId()
+        val expenses = client.from("expenses")
+            .select {
+                order("expense_date", Order.DESCENDING)
+                limit(30)
+            }
+            .decodeList<ExpenseDto>()
+        val settlements = client.from("settlements")
+            .select {
+                order("settled_at", Order.DESCENDING)
+                limit(30)
+            }
+            .decodeList<SettlementDto>()
 
-    override fun isShowingCachedData(): Boolean = true
+        val groupIds = (expenses.map { it.groupId } + settlements.map { it.groupId }).distinct()
+        val groupsById = if (groupIds.isNotEmpty()) {
+            client.from("groups")
+                .select { filter { isIn("id", groupIds) } }
+                .decodeList<GroupDto>()
+                .associateBy { it.id }
+        } else emptyMap()
+
+        val userIds = (
+            expenses.map { it.paidByUserId } +
+                settlements.map { it.fromUserId } +
+                settlements.map { it.toUserId }
+            ).distinct()
+        val usersById = if (userIds.isNotEmpty()) {
+            client.from("users")
+                .select { filter { isIn("id", userIds) } }
+                .decodeList<UserDto>()
+                .associateBy { it.id }
+        } else emptyMap()
+
+        val expenseIds = expenses.map { it.id }
+        val splitCounts = if (expenseIds.isNotEmpty()) {
+            client.from("expense_splits")
+                .select { filter { isIn("expense_id", expenseIds) } }
+                .decodeList<ExpenseSplitDto>()
+                .filter { it.isSelected }
+                .groupingBy { it.expenseId }
+                .eachCount()
+        } else emptyMap()
+
+        val expenseEntries = expenses.map { e ->
+            val actor = if (e.paidByUserId == uid) "You" else usersById[e.paidByUserId]?.fullName ?: "Member"
+            val splitCount = splitCounts[e.id] ?: 1
+            ActivityEntry(
+                id = e.id,
+                type = ActivityType.EXPENSE,
+                actorName = actor,
+                title = "$actor paid ${e.title}",
+                groupId = e.groupId,
+                groupName = groupsById[e.groupId]?.name ?: "Group",
+                detail = "split ${countLabel(splitCount, "way")}",
+                amountCents = e.amountCents,
+                dateLabel = e.expenseDate.take(10),
+            )
+        }
+
+        val settlementEntries = settlements.map { s ->
+            val fromName = if (s.fromUserId == uid) "You" else usersById[s.fromUserId]?.fullName ?: "Member"
+            val toName = if (s.toUserId == uid) "you" else usersById[s.toUserId]?.fullName ?: "Member"
+            ActivityEntry(
+                id = s.id,
+                type = ActivityType.SETTLEMENT,
+                actorName = fromName,
+                title = "$fromName settled up with $toName",
+                groupId = s.groupId,
+                groupName = groupsById[s.groupId]?.name ?: "Group",
+                detail = "settled",
+                amountCents = s.amountCents,
+                dateLabel = s.settledAt.take(10),
+            )
+        }
+
+        return (expenseEntries + settlementEntries)
+            .sortedByDescending { it.dateLabel }
+    }
+
+    override suspend fun notifications(): List<AppNotification> {
+        val uid = currentUserId()
+        return client.from("notifications")
+            .select {
+                filter { eq("user_id", uid) }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList<NotificationDto>()
+            .map { n ->
+                val kind = runCatching { NotificationKind.valueOf(n.kind) }
+                    .getOrDefault(NotificationKind.SYNC)
+                AppNotification(
+                    id = n.id,
+                    kind = kind,
+                    title = n.title,
+                    subtitle = n.subtitle,
+                    amountCents = n.amountCents,
+                    timeLabel = n.createdAt.take(10),
+                    isRead = n.isRead,
+                )
+            }
+    }
+
+    override suspend fun markNotificationsAsRead(ids: List<String>) {
+        if (ids.isEmpty()) return
+        client.from("notifications").update(NotificationReadUpdateDto(isRead = true)) {
+            filter { isIn("id", ids) }
+        }
+    }
 }

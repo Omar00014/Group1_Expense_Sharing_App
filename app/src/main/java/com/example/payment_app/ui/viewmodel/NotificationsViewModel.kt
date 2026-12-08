@@ -3,11 +3,9 @@ package com.example.payment_app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.payment_app.data.model.AppNotification
-import com.example.payment_app.data.remote.FakeNotificationsRemote
-import com.example.payment_app.data.remote.NotificationsRemote
 import com.example.payment_app.data.remote.safeRequest
-import com.example.payment_app.data.repository.FakeOverviewRepository
 import com.example.payment_app.data.repository.OverviewRepository
+import com.example.payment_app.data.repository.SupabaseOverviewRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,18 +24,24 @@ data class NotificationsUiState(
 }
 
 class NotificationsViewModel(
-    repository: OverviewRepository = FakeOverviewRepository(),
-    private val remote: NotificationsRemote = FakeNotificationsRemote({ true }),
+    private val repository: OverviewRepository = SupabaseOverviewRepository(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        NotificationsUiState(
-            userFirstName = repository.currentUserFirstName(),
-            notifications = repository.notifications(),
-        )
-    )
+    private val _uiState = MutableStateFlow(NotificationsUiState())
     val uiState: StateFlow<NotificationsUiState> = _uiState.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            val firstName = runCatching { repository.currentUserFirstName() }.getOrDefault("")
+            val list = runCatching { repository.notifications() }.getOrDefault(emptyList())
+            _uiState.update { it.copy(userFirstName = firstName, notifications = list) }
+        }
+    }
 
     fun markAllAsRead() {
         val ids = _uiState.value.unread.map { it.id }
@@ -67,7 +71,7 @@ class NotificationsViewModel(
 
     private fun sendToServer(ids: List<String>) {
         viewModelScope.launch {
-            safeRequest(ioDispatcher) { remote.markAsRead(ids) }
+            safeRequest(ioDispatcher) { repository.markNotificationsAsRead(ids) }
                 .onFailure { _uiState.update { it.copy(errorMessage = REQUEST_FAILED_MESSAGE) } }
         }
     }

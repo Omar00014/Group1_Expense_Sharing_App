@@ -5,106 +5,163 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.payment_app.data.repository.GroupsRepository
+import com.example.payment_app.data.repository.ProfileRepository
+import com.example.payment_app.data.repository.SupabaseGroupsRepository
+import com.example.payment_app.data.repository.SupabaseProfileRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
- * Holds all group data + the "create group" draft in one place.
- * Later you can move this into a ViewModel / repository without touching the screens.
+ * Holds group state and coordinates async operations with [GroupsRepository] and [ProfileRepository].
  */
-class GroupsState {
-    val me = Member("Alex Taylor", "@alex", 0.0, "You · @alex", isYou = true, isCreator = true)
+class GroupsState(
+    private val groupsRepository: GroupsRepository = SupabaseGroupsRepository(),
+    private val profileRepository: ProfileRepository = SupabaseProfileRepository(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) {
+    val groups = mutableStateListOf<GroupSummary>()
+    private val memberMap = mutableStateMapOf<String, List<Member>>()
+    private val activityMap = mutableStateMapOf<String, List<ActivityItem>>()
 
-    /** Fake user directory for "search by username". */
-    private val directory = listOf(
-        Member("Jordan", "@jordan", note = "@jordan"),
-        Member("Sam", "@sam", note = "@sam"),
-        Member("Casey", "@casey", note = "@casey"),
-        Member("Riley", "@riley", note = "@riley"),
-        Member("Morgan", "@morgan", note = "@morgan")
-    )
+    var isLoading by mutableStateOf(false)
+        private set
+    var errorMessage by mutableStateOf<String?>(null)
 
-    val groups = mutableStateListOf<GroupSummary>().apply { addAll(sampleGroups) }
-
-    private val memberMap = mutableStateMapOf(
-        "1" to sampleMembers,
-        "2" to listOf(
-            me.copy(balance = -14.5),
-            Member("Jordan", "@jordan", 14.5, "@jordan"),
-            Member("Sam", "@sam", 0.0, "@sam")
-        )
-    )
-    private val activityMap = mapOf("1" to sampleActivity)
-    private val expenseCounts = mutableMapOf("1" to 3, "2" to 7)
-
-    fun group(id: String?): GroupSummary? = groups.firstOrNull { it.id == id }
-    fun membersOf(id: String): List<Member> = memberMap[id].orEmpty()
-    fun activityOf(id: String): List<ActivityItem> = activityMap[id].orEmpty()
-
-    // ---------- Create-group draft (screens 08 + 09) ----------
     var draftName by mutableStateOf("")
     var draftDescription by mutableStateOf("")
     var searchQuery by mutableStateOf("")
     val draftMembers = mutableStateListOf<Member>()
+    val searchedUsers = mutableStateListOf<Member>()
+
+    fun refresh() {
+        scope.launch {
+            isLoading = true
+            groupsRepository.getGroups()
+                .onSuccess { loaded ->
+                    groups.clear()
+                    groups.addAll(loaded)
+                }
+                .onFailure { errorMessage = it.message }
+            isLoading = false
+        }
+    }
+
+    fun loadGroupDetail(groupId: String) {
+        scope.launch {
+            groupsRepository.getGroupDetail(groupId)
+                .onSuccess { detail ->
+                    val idx = groups.indexOfFirst { it.id == groupId }
+                    if (idx >= 0) groups[idx] = detail.group else groups.add(detail.group)
+                    memberMap[groupId] = detail.members
+                    activityMap[groupId] = detail.activity
+                }
+                .onFailure { errorMessage = it.message }
+        }
+    }
+
+    fun group(id: String?): GroupSummary? = groups.firstOrNull { it.id == id }
+    fun membersOf(id: String): List<Member> = memberMap[id].orEmpty()
+    fun activityOf(id: String): List<ActivityItem> = activityMap[id].orEmpty()
 
     fun startDraft() {
         draftName = ""
         draftDescription = ""
         searchQuery = ""
         draftMembers.clear()
-        draftMembers.add(me)
+        searchedUsers.clear()
+        updateSearch("")
     }
 
-    /** Users matching the search box that are not already in [selected]. */
-    fun searchResults(selected: List<Member>): List<Member> {
-        val q = searchQuery.trim().removePrefix("@")
-        return directory.filter { u ->
-            selected.none { it.username == u.username } &&
-                    (q.isBlank() || u.username.contains(q, ignoreCase = true) || u.name.contains(q, ignoreCase = true))
+    fun updateSearch(query: String) {
+        searchQuery = query
+        scope.launch {
+            profileRepository.searchUsers(query)
+                .onSuccess { users ->
+                    searchedUsers.clear()
+                    searchedUsers.addAll(users)
+                }
         }
     }
 
-    /** Turns the draft into a real group and returns its id. */
-    fun finishDraft(): String {
-        val id = ((groups.maxOfOrNull { it.id.toIntOrNull() ?: 0 } ?: 0) + 1).toString()
-        groups.add(GroupSummary(id, draftName.trim(), "", 0.0, draftDescription.trim()))
-        memberMap[id] = draftMembers.toList()
-        expenseCounts[id] = 0
-        refreshSubtitle(id)
-        return id
+    fun searchResults(selected: List<Member>): List<Member> {
+        val selectedIds = selected.map { it.id }.toSet()
+        return searchedUsers.filter { it.id !in selectedIds }
     }
 
-    // ---------- Edit / manage (screens 10-12) ----------
+    fun finishDraft(onCreated: (String) -> Unit) {
+        val name = draftName.trim()
+        val description = draftDescription.trim()
+        val memberIds = draftMembers.map { it.id }
+        scope.launch {
+            isLoading = true
+            groupsRepository.createGroup(name, description, memberIds)
+                .onSuccess { id ->
+                    refresh()
+                    loadGroupDetail(id)
+                    isLoading = false
+                    onCreated(id)
+                }
+                .onFailure {
+                    isLoading = false
+                    errorMessage = it.message
+                }
+        }
+    }
+
     fun saveGroup(id: String, name: String, description: String) {
+        val trimmedName = name.trim()
+        val trimmedDesc = description.trim()
         val i = groups.indexOfFirst { it.id == id }
-        if (i >= 0) groups[i] = groups[i].copy(name = name.trim().ifBlank { groups[i].name }, description = description.trim())
+        if (i >= 0) {
+            groups[i] = groups[i].copy(
+                name = trimmedName.ifBlank { groups[i].name },
+                description = trimmedDesc,
+            )
+        }
+        scope.launch {
+            groupsRepository.updateGroup(id, trimmedName, trimmedDesc)
+                .onFailure { errorMessage = it.message }
+        }
     }
 
-    /** You can only leave when your own balance in the group is settled (0). */
-    fun canLeave(id: String): Boolean = membersOf(id).firstOrNull { it.isYou }?.balance?.let { it == 0.0 } ?: true
+    fun canLeave(id: String): Boolean =
+        membersOf(id).firstOrNull { it.isYou }?.balanceCents?.let { it == 0L } ?: true
 
     fun leaveGroup(id: String) {
         groups.removeAll { it.id == id }
         memberMap.remove(id)
+        activityMap.remove(id)
+        scope.launch {
+            groupsRepository.leaveGroup(id)
+                .onFailure {
+                    errorMessage = it.message
+                    refresh()
+                }
+        }
     }
 
     fun addMember(id: String, member: Member) {
         val list = membersOf(id)
-        if (list.none { it.username == member.username }) {
+        if (list.none { it.id == member.id }) {
             memberMap[id] = list + member
-            refreshSubtitle(id)
+            scope.launch {
+                groupsRepository.addMember(id, member.id)
+                    .onSuccess { loadGroupDetail(id) }
+                    .onFailure { errorMessage = it.message }
+            }
         }
     }
 
-    /** Only members with a settled balance (and not yourself) can be removed. */
     fun removeMember(id: String, member: Member) {
-        if (member.isYou || member.balance != 0.0) return
-        memberMap[id] = membersOf(id).filterNot { it.username == member.username }
-        refreshSubtitle(id)
-    }
-
-    private fun refreshSubtitle(id: String) {
-        val i = groups.indexOfFirst { it.id == id }
-        if (i >= 0) groups[i] = groups[i].copy(
-            subtitle = "${membersOf(id).size} members · ${expenseCounts[id] ?: 0} expenses"
-        )
+        if (member.isYou || member.balanceCents != 0L) return
+        memberMap[id] = membersOf(id).filterNot { it.id == member.id }
+        scope.launch {
+            groupsRepository.removeMember(id, member.id)
+                .onSuccess { loadGroupDetail(id) }
+                .onFailure { errorMessage = it.message }
+        }
     }
 }

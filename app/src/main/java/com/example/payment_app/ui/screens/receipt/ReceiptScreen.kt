@@ -51,7 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.payment_app.data.model.Receipt
 import com.example.payment_app.data.model.ReceiptExpense
 import com.example.payment_app.data.model.ReceiptFileType
-import com.example.payment_app.data.repository.FakeReceiptRepository
+import com.example.payment_app.data.model.ReceiptLineItem
 import com.example.payment_app.ui.components.SectionHeader
 import com.example.payment_app.ui.components.formatMoney
 import com.example.payment_app.ui.theme.Payment_AppTheme
@@ -330,7 +330,14 @@ private fun openFile(context: Context, fileUri: String): Boolean {
     }
 }
 
-private val previewExpense = FakeReceiptRepository().expense("a1")
+private val previewExpense = ReceiptExpense("e1", "Dinner", "Weekend Trip", 8_800L, "Alex Taylor", 4)
+private val previewReceipt = Receipt(
+    fileName = "Dinner receipt",
+    fileType = ReceiptFileType.PDF,
+    merchant = "Northside Bistro",
+    dateLabel = "12 Mar 2026",
+    lineItems = listOf(ReceiptLineItem("Main course", 4_200L)),
+)
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
@@ -338,7 +345,7 @@ private fun ReceiptContentPreview() {
     Payment_AppTheme {
         Surface {
             ReceiptContent(
-                uiState = ReceiptUiState(expense = previewExpense, receipt = FakeReceiptRepository().receipt("a1")),
+                uiState = ReceiptUiState(expense = previewExpense, receipt = previewReceipt),
                 onBack = {}, onAttach = {}, onView = {}, onReplace = {}, onRemove = {},
                 onRemoveConfirmed = {}, onRemoveDismissed = {},
             )

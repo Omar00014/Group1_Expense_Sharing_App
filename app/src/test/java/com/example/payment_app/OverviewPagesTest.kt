@@ -1,21 +1,46 @@
 package com.example.payment_app
 
-import com.example.payment_app.data.repository.FakeOverviewRepository
-import com.example.payment_app.ui.viewmodel.ActivityTypeFilter
-import com.example.payment_app.ui.viewmodel.ActivityViewModel
-import com.example.payment_app.ui.viewmodel.HomeViewModel
+import com.example.payment_app.data.model.ActivityEntry
 import com.example.payment_app.data.model.ActivityType
-import com.example.payment_app.ui.viewmodel.NotificationsViewModel
+import com.example.payment_app.data.model.AppNotification
+import com.example.payment_app.data.model.NotificationKind
+import com.example.payment_app.data.repository.OverviewRepository
 import com.example.payment_app.ui.components.countLabel
 import com.example.payment_app.ui.components.formatMoney
 import com.example.payment_app.ui.components.greetingForHour
 import com.example.payment_app.ui.components.netBalanceCents
 import com.example.payment_app.ui.components.toCents
-import com.example.payment_app.ui.screens.groups.sampleGroups
+import com.example.payment_app.ui.screens.groups.GroupSummary
+import com.example.payment_app.ui.viewmodel.ActivityTypeFilter
+import com.example.payment_app.ui.viewmodel.ActivityViewModel
+import com.example.payment_app.ui.viewmodel.HomeViewModel
+import com.example.payment_app.ui.viewmodel.NotificationsViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+
+private class StubOverviewRepository : OverviewRepository {
+    override suspend fun currentUserFirstName(): String = "Alex"
+
+    override suspend fun activity(): List<ActivityEntry> = listOf(
+        ActivityEntry("a1", ActivityType.EXPENSE, "Jordan", "Jordan paid Dinner", "1", "Weekend Trip", "split 4 ways", 8_800L, "Today"),
+        ActivityEntry("a2", ActivityType.EXPENSE, "You", "You paid Groceries", "2", "Apartment", "split 3 ways", 4_350L, "Yesterday"),
+        ActivityEntry("a3", ActivityType.SETTLEMENT, "Sam", "Sam settled up with you", "1", "Weekend Trip", "settled", 2_200L, "2d ago"),
+        ActivityEntry("a4", ActivityType.EXPENSE, "Maya", "Maya paid Internet", "2", "Apartment", "split 3 ways", 3_000L, "3d ago"),
+    )
+
+    override suspend fun notifications(): List<AppNotification> = listOf(
+        AppNotification("n1", NotificationKind.NEW_EXPENSE, "Jordan added Dinner", "Weekend Trip", 8_800L, "2m ago", isRead = false),
+        AppNotification("n2", NotificationKind.PAYMENT_DUE, "Pay Maya", "Apartment", 1_450L, "Today", isRead = false),
+        AppNotification("n3", NotificationKind.SETTLEMENT, "Sam settled with you", "Weekend Trip", 2_200L, "2d ago", isRead = true),
+    )
+
+    override suspend fun markNotificationsAsRead(ids: List<String>) = Unit
+}
 
 class FormattingTest {
     @Test
@@ -66,39 +91,57 @@ class GroupBalanceTest {
 
     @Test
     fun netBalance_isSumOfGroupBalances() {
-        assertEquals(4_750L, netBalanceCents(sampleGroups))
+        val groups = listOf(
+            GroupSummary("1", "Weekend Trip", "4 members", 6_200L),
+            GroupSummary("2", "Apartment", "3 members", -1_450L),
+        )
+        assertEquals(4_750L, netBalanceCents(groups))
         assertEquals(0L, netBalanceCents(emptyList()))
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
     @Test
-    fun greetingAndName() {
-        val state = HomeViewModel(FakeOverviewRepository(), currentHour = { 9 }).uiState.value
+    fun greetingAndName() = runTest {
+        val vm = HomeViewModel(StubOverviewRepository(), currentHour = { 9 })
+        advanceUntilIdle()
+        val state = vm.uiState.value
         assertEquals("Good morning", state.greeting)
         assertEquals("Alex", state.userFirstName)
     }
 
     @Test
-    fun recentActivity_isLimited() {
-        val state = HomeViewModel(FakeOverviewRepository(), currentHour = { 9 }).uiState.value
-        assertEquals(HomeViewModel.RECENT_ACTIVITY_LIMIT, state.recentActivity.size)
+    fun recentActivity_isLimited() = runTest {
+        val vm = HomeViewModel(StubOverviewRepository(), currentHour = { 9 })
+        advanceUntilIdle()
+        assertEquals(HomeViewModel.RECENT_ACTIVITY_LIMIT, vm.uiState.value.recentActivity.size)
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModelTest {
-    private val repository = FakeOverviewRepository()
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val repository = StubOverviewRepository()
 
     @Test
-    fun startsWithAllEntries() {
-        val state = ActivityViewModel(repository).uiState.value
+    fun startsWithAllEntries() = runTest {
+        val vm = ActivityViewModel(repository)
+        advanceUntilIdle()
+        val state = vm.uiState.value
         assertEquals(ActivityTypeFilter.ALL, state.typeFilter)
-        assertEquals(repository.activity().size, state.entries.size)
+        assertEquals(4, state.entries.size)
     }
 
     @Test
-    fun typeFilter_showsOnlyMatchingEntries() {
+    fun typeFilter_showsOnlyMatchingEntries() = runTest {
         val viewModel = ActivityViewModel(repository)
+        advanceUntilIdle()
 
         viewModel.onTypeFilterChange(ActivityTypeFilter.SETTLEMENTS)
         val settlements = viewModel.uiState.value.entries
@@ -110,8 +153,9 @@ class ActivityViewModelTest {
     }
 
     @Test
-    fun groupAndTypeFilters_combine() {
+    fun groupAndTypeFilters_combine() = runTest {
         val viewModel = ActivityViewModel(repository)
+        advanceUntilIdle()
         viewModel.onTypeFilterChange(ActivityTypeFilter.EXPENSES)
         viewModel.onGroupFilterChange("2")
 
@@ -121,35 +165,37 @@ class ActivityViewModelTest {
 
         viewModel.onGroupFilterChange(null)
         assertEquals(ActivityTypeFilter.EXPENSES, viewModel.uiState.value.typeFilter)
-        assertEquals(
-            repository.activity().count { it.type == ActivityType.EXPENSE },
-            viewModel.uiState.value.entries.size,
-        )
+        assertEquals(3, viewModel.uiState.value.entries.size)
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NotificationsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun startsWithUnreadNotifications() {
-        val state = NotificationsViewModel(FakeOverviewRepository()).uiState.value
+    fun startsWithUnreadNotifications() = runTest {
+        val vm = NotificationsViewModel(StubOverviewRepository())
+        advanceUntilIdle()
+        val state = vm.uiState.value
         assertEquals(2, state.unread.size)
-        assertEquals(4, state.read.size)
+        assertEquals(1, state.read.size)
     }
 
     @Test
-    fun markAllAsRead_clearsUnread() {
-        val viewModel = NotificationsViewModel(FakeOverviewRepository())
+    fun markAllAsRead_clearsUnread() = runTest {
+        val viewModel = NotificationsViewModel(StubOverviewRepository())
+        advanceUntilIdle()
         viewModel.markAllAsRead()
         assertTrue(viewModel.uiState.value.unread.isEmpty())
-        assertEquals(6, viewModel.uiState.value.read.size)
+        assertEquals(3, viewModel.uiState.value.read.size)
     }
 
     @Test
-    fun markAsRead_onlyAffectsThatNotification() {
-        val viewModel = NotificationsViewModel(FakeOverviewRepository())
+    fun markAsRead_onlyAffectsThatNotification() = runTest {
+        val viewModel = NotificationsViewModel(StubOverviewRepository())
+        advanceUntilIdle()
         viewModel.markAsRead("n1")
         val state = viewModel.uiState.value
         assertEquals(listOf("n2"), state.unread.map { it.id })

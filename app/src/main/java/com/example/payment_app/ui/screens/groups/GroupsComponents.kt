@@ -31,14 +31,8 @@ object GroupColors {
     val Avatar: Color @Composable get() = MaterialTheme.colorScheme.primary           // PillLight placeholder
 }
 
-fun formatMoney(amount: Double, signed: Boolean = true): String {
-    val base = String.format(Locale.US, "\$%.2f", abs(amount))
-    return when {
-        !signed -> base
-        amount < 0 -> "-$base"
-        else -> "+$base"
-    }
-}
+fun formatMoney(cents: Long, signed: Boolean = true): String =
+    com.example.payment_app.ui.components.formatMoney(cents, showPlusSign = signed)
 
 @Composable
 fun Avatar(modifier: Modifier = Modifier, size: Int = 44) {
@@ -169,39 +163,29 @@ fun ListRowCard(
     }
 }
 
-// ---------- Models + sample data (replace with real data / ViewModel later) ----------
+// ---------- Domain models for Groups (backed by Supabase) ----------
 
 data class GroupSummary(
     val id: String,
     val name: String,
     val subtitle: String,   // "4 members · 3 expenses"
-    val amount: Double,     // + owed to you, - you owe
+    val netBalanceCents: Long, // + owed to you, - you owe
     val description: String = ""
 )
 
 data class Member(
+    val id: String,
     val name: String,
     val username: String,
-    val balance: Double = 0.0,
+    val balanceCents: Long = 0L,
     val note: String = "",  // "You · @alex", "1 paid expense"
     val isYou: Boolean = false,
     val isCreator: Boolean = false
 )
 
-data class ActivityItem(val title: String, val subtitle: String, val amount: Double)
-
-// Sample data matching the lo-fi models – replace with real data / ViewModel later
-val sampleGroups = listOf(
-    GroupSummary("1", "Weekend Trip", "4 members · 3 expenses", 62.0, "Shared expenses for our weekend trip."),
-    GroupSummary("2", "Apartment", "3 members · 7 expenses", -14.5)
-)
-val sampleMembers = listOf(
-    Member("Alex Taylor", "@alex", 62.0, "You · @alex", isYou = true, isCreator = true),
-    Member("Jordan", "@jordan", -22.0, "1 paid expense"),
-    Member("Sam", "@sam", -40.0, "@sam"),
-    Member("Casey", "@casey", 0.0, "@casey")
-)
-val sampleActivity = listOf(
-    ActivityItem("Jordan paid Dinner", "Split 4 ways", 88.0),
-    ActivityItem("Sam settled up", "2d ago", 22.0)
+data class ActivityItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val amountCents: Long
 )
